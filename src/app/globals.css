@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+:root {
+  --background: #fffdf5;
+  --foreground: #292524;
+  --surface: #ffffff;
+  --border: #fde68a;
+  --brand: #f59e0b;
+  --brand-dark: #d97706;
+  --accent: #34d399;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fredoka), var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: var(--font-fredoka), var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+}
+
+.bg-playful-dots {
+  background-color: #fffbeb;
+  background-image:
+    radial-gradient(rgba(245, 158, 11, 0.22) 1.5px, transparent 1.5px),
+    radial-gradient(rgba(251, 113, 133, 0.14) 1.5px, transparent 1.5px);
+  background-size: 28px 28px;
+  background-position: 0 0, 14px 14px;
+}
+
+.shadow-warm {
+  box-shadow: 0 8px 24px -8px rgba(217, 119, 6, 0.16), 0 2px 6px -2px rgba(245, 158, 11, 0.1);
+}
+
+.shadow-bouncy {
+  box-shadow: 0 4px 0 0 #d97706;
+}
+
+.shadow-bouncy:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 0 #d97706;
+}
+
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

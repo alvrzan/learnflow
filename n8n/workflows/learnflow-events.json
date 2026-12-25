@@ -1,0 +1,85 @@
+{
+  "name": "LearnFlow LMS - Core Events & Callback",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "learnflow-events",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "node-webhook-events",
+      "name": "Webhook LearnFlow Events",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst event = body.event || 'unknown';\nconst data = body.data || {};\n\nlet summary = `Event ${event} diterima.`;\nif (event === 'payment.paid') {\n  summary = `Pembayaran LUNAS untuk order ${data.orderCode} (${data.courseTitle}) oleh ${data.studentName} (${data.studentEmail}).`;\n} else if (event === 'enrollment.created') {\n  summary = `Siswa ${data.studentName} resmi terdaftar di kelas ${data.courseTitle}.`;\n} else if (event === 'certificate.issued') {\n  summary = `Sertifikat ${data.certificateCode} diterbitkan untuk ${data.studentName} (${data.courseTitle}).`;\n} else if (event === 'order.created') {\n  summary = `Invoice baru ${data.orderCode} dibuat untuk ${data.courseTitle}.`;\n} else if (event === 'system.ping') {\n  summary = `Ping test berhasil dari ${data.triggeredBy}.`;\n}\n\nreturn [{\n  json: {\n    event,\n    timestamp: body.timestamp || new Date().toISOString(),\n    summary,\n    raw: data\n  }\n}];"
+      },
+      "id": "node-format-event",
+      "name": "Format Notification Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:3000/api/webhooks/n8n",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-N8N-Secret",
+              "value": "learnflow-n8n-shared-secret-change-in-production"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ action: 'LOG_MESSAGE', note: '[n8n] ' + $json.summary }) }}",
+        "options": {}
+      },
+      "id": "node-callback-lms",
+      "name": "Callback to LearnFlow LMS",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [760, 300]
+    }
+  ],
+  "connections": {
+    "Webhook LearnFlow Events": {
+      "main": [
+        [
+          {
+            "node": "Format Notification Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Notification Message": {
+      "main": [
+        [
+          {
+            "node": "Callback to LearnFlow LMS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": ["learnflow", "lms", "automation"]
+}

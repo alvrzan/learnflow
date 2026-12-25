@@ -1,0 +1,207 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Note: SQLite is used for zero-config local evaluation.
+// To switch to PostgreSQL in production, change provider to "postgresql"
+// and update DATABASE_URL in .env.
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String?
+  googleId     String?  @unique
+  authProvider String   @default("LOCAL") // LOCAL | GOOGLE
+  role         String   @default("STUDENT") // ADMIN | INSTRUCTOR | STUDENT
+  title        String?  // e.g. "Principal Engineer"
+  bio          String?
+  avatarUrl    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  authoredCourses Course[]         @relation("CourseInstructor")
+  enrollments     Enrollment[]
+  orders          Order[]
+  lessonProgress  LessonProgress[]
+  certificates    Certificate[]
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  color       String   @default("#4f46e5")
+  createdAt   DateTime @default(now())
+
+  courses Course[]
+}
+
+model Course {
+  id             String   @id @default(cuid())
+  title          String
+  slug           String   @unique
+  summary        String
+  description    String
+  priceIdr       Int      @default(0)
+  level          String   @default("BEGINNER") // BEGINNER | INTERMEDIATE | ADVANCED
+  status         String   @default("DRAFT") // DRAFT | PUBLISHED | ARCHIVED
+  thumbnailUrl   String?
+  topicKeyword   String?  // Used for External Open Library API recommendations
+  durationLabel  String   @default("0 jam")
+  featured       Boolean  @default(false)
+  instructorId   String
+  categoryId     String
+  publishedAt    DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  instructor   User          @relation("CourseInstructor", fields: [instructorId], references: [id])
+  category     Category      @relation(fields: [categoryId], references: [id])
+  modules      Module[]
+  enrollments  Enrollment[]
+  orders       Order[]
+  certificates Certificate[]
+
+  @@index([status, featured])
+  @@index([categoryId])
+}
+
+model Module {
+  id        String   @id @default(cuid())
+  courseId  String
+  title     String
+  position  Int      @default(1)
+  createdAt DateTime @default(now())
+
+  course  Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons Lesson[]
+
+  @@index([courseId, position])
+}
+
+model Lesson {
+  id              String   @id @default(cuid())
+  moduleId        String
+  title           String
+  type            String   @default("ARTICLE") // VIDEO | ARTICLE | QUIZ
+  content         String
+  videoUrl        String?
+  durationMinutes Int      @default(10)
+  position        Int      @default(1)
+  isPreview       Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  module   Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  progress LessonProgress[]
+
+  @@index([moduleId, position])
+}
+
+model Enrollment {
+  id              String    @id @default(cuid())
+  userId          String
+  courseId        String
+  orderId         String?   @unique
+  status          String    @default("ACTIVE") // ACTIVE | COMPLETED
+  progressPercent Int       @default(0)
+  completedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  order  Order? @relation(fields: [orderId], references: [id])
+
+  @@unique([userId, courseId])
+}
+
+model LessonProgress {
+  id          String   @id @default(cuid())
+  userId      String
+  lessonId    String
+  completedAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+}
+
+model Order {
+  id            String    @id @default(cuid())
+  orderCode     String    @unique
+  userId        String
+  courseId      String
+  amountIdr     Int
+  currency      String    @default("IDR")
+  displayAmount String
+  status        String    @default("PENDING") // PENDING | PAID | FAILED | EXPIRED
+  provider      String    @default("doku") // doku | mock
+  paymentMethod String    @default("DOKU_CHECKOUT")
+  externalRef   String?
+  paymentUrl    String?
+  paidAt        DateTime?
+  expiresAt     DateTime
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course       Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  enrollment   Enrollment?
+  transactions PaymentTransaction[]
+
+  @@index([userId, status])
+  @@index([courseId])
+}
+
+model PaymentTransaction {
+  id            String   @id @default(cuid())
+  orderId       String
+  provider      String
+  eventType     String   // charge.created | webhook.paid | webhook.failed | manual.reconcile
+  status        String
+  signature     String?
+  payloadJson   String
+  createdAt     DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+model Certificate {
+  id              String   @id @default(cuid())
+  certificateCode String   @unique
+  userId          String
+  courseId        String
+  issuedAt        DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+}
+
+model WebhookDelivery {
+  id              String   @id @default(cuid())
+  eventName       String
+  targetUrl       String
+  status          String   // DELIVERED | FAILED | SKIPPED
+  httpStatus      Int?
+  attempts        Int      @default(1)
+  payloadJson     String
+  responseSnippet String?
+  errorMessage    String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([eventName, status])
+  @@index([createdAt])
+}

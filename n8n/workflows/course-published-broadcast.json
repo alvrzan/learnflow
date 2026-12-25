@@ -1,0 +1,107 @@
+{
+  "name": "LearnFlow LMS - Course Published Email Broadcast (Students Only)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "learnflow-course-published",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "node-webhook-broadcast",
+      "name": "Webhook Course Published",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst data = body.data || {};\nconst students = Array.isArray(data.recipients) ? data.recipients : [];\nconst subject = data.emailSubject || `Kelas Baru di LearnFlow: ${data.title}`;\nconst baseHtml = data.emailHtml || `<p>Kelas baru tersedia: <b>${data.title}</b></p>`;\nconst text = data.emailText || `Kelas baru tersedia: ${data.title}`;\n\nif (students.length === 0) {\n  return [{\n    json: {\n      skipEmail: true,\n      summary: `Kelas \"${data.title}\" dipublikasikan, namun belum ada penerima Student.`,\n      recipientCount: 0\n    }\n  }];\n}\n\nreturn students.map((student) => ({\n  json: {\n    skipEmail: false,\n    toEmail: student.email,\n    studentName: student.name,\n    emailSubject: subject,\n    emailHtml: baseHtml.replace('Halo, Teman Belajar!', `Halo, ${student.name}!`),\n    emailText: text.replace('Halo Teman Belajar!', `Halo ${student.name}!`),\n    courseTitle: data.title,\n    recipientCount: students.length,\n    summary: `Email kelas \"${data.title}\" siap dikirim ke ${students.length} student (${students.map(s => s.email).join(', ')}).`\n  }\n}));"
+      },
+      "id": "node-split-students",
+      "name": "Prepare Student Emails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "LearnFlow Sunny LMS <no-reply@learnflow.id>",
+        "toEmail": "={{ $json.toEmail }}",
+        "subject": "={{ $json.emailSubject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.emailHtml }}",
+        "options": {}
+      },
+      "id": "node-send-email-smtp",
+      "name": "Send Email to Student (Configure SMTP)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [700, 180],
+      "disabled": true,
+      "notes": "Isi credential SMTP/Gmail di n8n lalu aktifkan node ini untuk mengirim email nyata ke tiap student."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:3000/api/webhooks/n8n",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-N8N-Secret",
+              "value": "learnflow-n8n-shared-secret-change-in-production"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ action: 'LOG_MESSAGE', note: '[n8n Email Broadcast] ' + $json.summary }) }}",
+        "options": {}
+      },
+      "id": "node-log-broadcast",
+      "name": "Confirm Broadcast to CMS",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 380]
+    }
+  ],
+  "connections": {
+    "Webhook Course Published": {
+      "main": [
+        [
+          {
+            "node": "Prepare Student Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Student Emails": {
+      "main": [
+        [
+          {
+            "node": "Send Email to Student (Configure SMTP)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Confirm Broadcast to CMS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": ["learnflow", "broadcast", "email", "students"]
+}
